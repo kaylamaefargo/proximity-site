@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Keep freshness signals current.
+For each indexable page staged in this commit, set <lastmod> in sitemap.xml and
+dateModified in the page's WebPage JSON-LD to today. Enable once per clone with:
+  git config core.hooksPath .githooks
+Run `.githooks/pre-commit --backfill` to set every page from its last commit date."""
+import datetime, html, json, os, re, subprocess, sys
+
+def git(*a):
+    return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout
+
+os.chdir(git("rev-parse", "--show-toplevel").strip())
+BASE = "https://byproximity.com/"
+TODAY = datetime.date.today().isoformat()
+LD = re.compile(r'<script type="application/ld\+json" id="webpage-ld">.*?</script>\n', re.S)
+sitemap = open("sitemap.xml", encoding="utf-8").read()
+
+def page_file(url):
+    slug = url[len(BASE):]
+    return (slug or "index") + ".html"
+
+pages = {page_file(u): u for u in re.findall(r"<loc>(.*?)</loc>", sitemap)}
+backfill = "--backfill" in sys.argv
+if backfill:
+    dirty = set(git("diff", "--name-only", "HEAD").split())
+    todo = {f: TODAY if f in dirty else git("log", "-1", "--format=%cs", "--", f).strip() or TODAY for f in pages}
+else:
+    staged = git("diff", "--cached", "--name-only", "--diff-filter=ACM").split()
+    todo = {f: TODAY for f in staged if f in pages}
+    for f in staged:
+        if f.endswith(".html") and f not in pages and os.path.exists(f):
+            s = open(f, encoding="utf-8").read()
+            if 'content="noindex' not in s and f != "404.html" and not f.startswith("google"):
+                print(f"note: {f} is indexable but missing from sitemap.xml")
+    # Re-staging a partly staged file would sweep in unstaged edits, so refuse.
+    partial = set(git("diff", "--name-only").split()) & (set(todo) | ({"sitemap.xml"} if todo else set()))
+    if partial:
+        sys.exit("pre-commit: stage these files completely (or stash the rest) first: " + ", ".join(sorted(partial)))
+
+for f, date in todo.items():
+    s = open(f, encoding="utf-8").read()
+    url = pages[f]
+    title = html.unescape(re.search(r"<title>(.*?)</title>", s, re.S)[1].strip())
+    data = {"@context": "https://schema.org", "@type": "WebPage", "@id": url + "#webpage",
+            "url": url, "name": title, "dateModified": date}
+    tag = '<script type="application/ld+json" id="webpage-ld">' + json.dumps(data, ensure_ascii=False) + "</script>\n"
+    s = LD.sub(lambda m: tag, s) if LD.search(s) else s.replace("</head>", tag + "</head>", 1)
+    open(f, "w", encoding="utf-8").write(s)
+    sitemap = re.sub(r"(<loc>" + re.escape(url) + r"</loc><lastmod>)[^<]*", lambda m: m[1] + date, sitemap)
+
+if todo:
+    open("sitemap.xml", "w", encoding="utf-8").write(sitemap)
+    if not backfill:
+        git("add", "sitemap.xml", *todo)

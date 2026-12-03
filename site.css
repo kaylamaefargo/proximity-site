@@ -571,3 +571,11 @@ header.masthead .wordmark .logo-mark{width:30px;height:30px}
 .news-form .btn[disabled]{opacity:.6;cursor:wait}
 .news-msg{display:none;width:100%;margin:0;color:var(--text);font-size:.96rem}
 .news-msg.show{display:block}
+
+/* ---------- plain question + answer under brand headlines ---------- */
+.qa{margin-top:14px;margin-bottom:6px;max-width:68ch}
+.qa h3{font-family:inherit;font-size:1.05rem;font-weight:800;line-height:1.35;color:var(--lime);margin-bottom:4px}
+.qa p{font-size:1rem;color:var(--muted);margin:0}
+.cta-band .qa{margin-inline:auto;margin-bottom:18px}
+.cta-band .qa h3,.cta-band .qa p{color:var(--dark-ink)}
+h2.section-h + .qa{margin-top:0;margin-bottom:20px}
