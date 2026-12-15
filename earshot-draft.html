@@ -30,8 +30,6 @@
   .val{white-space:pre-wrap;word-break:break-word;margin:0;font:inherit}
   .tip{font-size:14px;color:var(--muted)}
   .err{background:#fff;border:2px solid #B3261E;border-radius:12px;padding:16px}
-  .test{border:2px dashed var(--g-800);border-radius:12px;padding:14px 16px;margin:0 0 22px}
-  .test h2{font-size:16px;margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -42,8 +40,6 @@
 <script>
 (function () {
   var app = document.getElementById('app');
-  var params = new URLSearchParams(location.search);
-  var testMode = params.get('test') === '1';
 
   function decode(hash) {
     var s = hash.replace(/^#/, '').replace(/-/g, '+').replace(/_/g, '/');
@@ -104,21 +100,6 @@
   html += '<p class="sub">Pick the app you send from. It opens a new message with everything filled in. Edit it, then send it yourself.</p>';
   html += '<div class="apps">' + order.map(appBtn).join('') + '</div>';
   if (extra.length) html += '<details class="more"><summary>Use mail in a web browser instead</summary><div class="apps">' + extra.map(function (k) { return appBtn(k, 1); }).join('') + '</div></details>';
-
-  if (testMode) {
-    var lf = function (s) { return q(s); };
-    var br = function (s) { return q(s.replace(/\n/g, '<br>')); };
-    var v = [
-      ['Gmail app, line breaks as CRLF', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body)],
-      ['Gmail app, line breaks as LF', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + lf(body)],
-      ['Gmail app, line breaks as &lt;br&gt;', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + br(body)],
-      ['Outlook app, CRLF', 'ms-outlook://compose?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body)],
-      ['Default mail app, CRLF', apps.mail.url],
-      ['Default mail app, LF (the old link)', 'mailto:' + to + '?subject=' + q(subject) + '&body=' + lf(body)]
-    ];
-    html += '<div class="test"><h2>Test buttons (only you see these)</h2><p class="tip">Tap each one, check the line breaks and the bullet list, then come back to this page. Don\'t send.</p><div class="apps">' +
-      v.map(function (x, i) { return '<a class="btn" href="' + esc(x[1]) + '">' + (i + 1) + '. ' + x[0] + '</a>'; }).join('') + '</div></div>';
-  }
 
   html += '<p class="tip">Or copy it into any email:</p>';
   if (to) html += field('To', to, 'f-to');
