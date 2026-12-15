@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Earshot draft | Proximity</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<style>
+  :root{--g-950:#05190F;--g-900:#0A2E21;--g-800:#0F3D2C;--lime:#D6F24B;--paper:#F2F8EE;--ink:#07231A;--muted:#35574A;--line:#CFE9D6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Hanken Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{background:var(--g-900);color:#E9F3E3;padding:14px 20px;font-weight:700;letter-spacing:.01em}
+  header span{color:var(--lime)}
+  main{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:22px;margin:4px 0 4px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:15px}
+  .apps{display:grid;gap:10px;margin:0 0 22px}
+  .btn{display:block;width:100%;text-align:center;padding:14px 16px;border-radius:10px;border:2px solid var(--g-900);background:#fff;color:var(--g-900);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+  .btn.primary{background:var(--lime)}
+  .btn small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+  .more{margin:-8px 0 22px}
+  .more summary{cursor:pointer;color:var(--muted);font-size:15px;padding:6px 0}
+  .more .apps{margin-top:10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+  .label{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .copy{border:1px solid var(--g-900);background:#fff;border-radius:8px;padding:5px 12px;font:inherit;font-size:14px;font-weight:700;color:var(--g-900);cursor:pointer;white-space:nowrap}
+  .copy.done{background:var(--lime)}
+  .val{white-space:pre-wrap;word-break:break-word;margin:0;font:inherit}
+  .tip{font-size:14px;color:var(--muted)}
+  .err{background:#fff;border:2px solid #B3261E;border-radius:12px;padding:16px}
+  .test{border:2px dashed var(--g-800);border-radius:12px;padding:14px 16px;margin:0 0 22px}
+  .test h2{font-size:16px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>Earshot <span>by Proximity</span></header>
+<main id="app">
+  <noscript><p class="err">This page needs JavaScript to show your draft.</p></noscript>
+</main>
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var params = new URLSearchParams(location.search);
+  var testMode = params.get('test') === '1';
+
+  function decode(hash) {
+    var s = hash.replace(/^#/, '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  var d;
+  try { d = decode(location.hash); } catch (e) { d = null; }
+  if (!d || typeof d.body !== 'string') {
+    app.innerHTML = '<div class="err"><b>This draft link is incomplete.</b><p>Some email apps cut long links. Go back to your Earshot email and use the Copy button under the pitch instead, or reply to that email and Kayla will resend it.</p></div>';
+    return;
+  }
+  var to = d.to || '', subject = d.su || '', body = d.body.replace(/\r\n/g, '\n');
+
+  var ua = navigator.userAgent;
+  var isAndroid = /Android/.test(ua);
+  var isIOS = !isAndroid && (/iPhone|iPad|iPod/.test(ua) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  var mobile = isIOS || isAndroid;
+
+  var q = encodeURIComponent;
+  var crlf = function (s) { return q(s.replace(/\n/g, '\r\n')); };
+
+  var apps = {
+    gmailApp:   { name: 'Gmail app', url: 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body) },
+    outlookApp: { name: 'Outlook app', url: 'ms-outlook://compose?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body) },
+    mail:       { name: mobile ? (isIOS ? 'Apple Mail' : 'Your mail app') : 'Your default mail app', url: 'mailto:' + q(to).replace(/%40/g, '@') + '?subject=' + q(subject) + '&body=' + crlf(body) },
+    gmailWeb:   { name: 'Gmail', url: 'https://mail.google.com/mail/?view=cm&fs=1&to=' + q(to) + '&su=' + q(subject) + '&body=' + q(body) },
+    outlookWork:{ name: 'Outlook (work or school)', url: 'https://outlook.office.com/mail/deeplink/compose?to=' + q(to) + '&subject=' + q(subject) + '&body=' + q(body) },
+    outlookCom: { name: 'Outlook.com (personal)', url: 'https://outlook.live.com/mail/0/deeplink/compose?to=' + q(to) + '&subject=' + q(subject) + '&body=' + q(body) }
+  };
+  // Android Gmail opens mailto links itself, so the Gmail button there is the mail-app link.
+  if (isAndroid) { apps.gmailApp.url = apps.mail.url; apps.outlookApp.url = apps.mail.url; }
+
+  var order = isIOS ? ['gmailApp', 'outlookApp', 'mail'] :
+              isAndroid ? ['gmailApp', 'outlookApp'] :
+              ['gmailWeb', 'outlookWork', 'outlookCom', 'mail'];
+  var extra = mobile ? ['gmailWeb', 'outlookWork', 'outlookCom'] : [];
+
+  var saved = null;
+  try { saved = localStorage.getItem('earshot-app'); } catch (e) {}
+  if (saved && order.indexOf(saved) > 0) { order.splice(order.indexOf(saved), 1); order.unshift(saved); }
+
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function appBtn(key, i) {
+    var a = apps[key];
+    return '<a class="btn' + (i === 0 ? ' primary' : '') + '" data-app="' + key + '" href="' + esc(a.url) + '">Open in ' + esc(a.name) +
+      (key === saved ? '<small>Your usual app</small>' : '') + '</a>';
+  }
+  function field(label, value, id) {
+    return '<div class="card"><div class="row"><span class="label">' + label + '</span><button class="copy" data-copy="' + id + '">Copy</button></div><p class="val" id="' + id + '">' + esc(value) + '</p></div>';
+  }
+
+  var html = '';
+  html += '<h1>' + esc(subject || 'Your draft') + '</h1>';
+  html += '<p class="sub">Pick the app you send from. It opens a new message with everything filled in. Edit it, then send it yourself.</p>';
+  html += '<div class="apps">' + order.map(appBtn).join('') + '</div>';
+  if (extra.length) html += '<details class="more"><summary>Use mail in a web browser instead</summary><div class="apps">' + extra.map(function (k) { return appBtn(k, 1); }).join('') + '</div></details>';
+
+  if (testMode) {
+    var lf = function (s) { return q(s); };
+    var br = function (s) { return q(s.replace(/\n/g, '<br>')); };
+    var v = [
+      ['Gmail app, line breaks as CRLF', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body)],
+      ['Gmail app, line breaks as LF', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + lf(body)],
+      ['Gmail app, line breaks as &lt;br&gt;', 'googlegmail:///co?to=' + q(to) + '&subject=' + q(subject) + '&body=' + br(body)],
+      ['Outlook app, CRLF', 'ms-outlook://compose?to=' + q(to) + '&subject=' + q(subject) + '&body=' + crlf(body)],
+      ['Default mail app, CRLF', apps.mail.url],
+      ['Default mail app, LF (the old link)', 'mailto:' + to + '?subject=' + q(subject) + '&body=' + lf(body)]
+    ];
+    html += '<div class="test"><h2>Test buttons (only you see these)</h2><p class="tip">Tap each one, check the line breaks and the bullet list, then come back to this page. Don\'t send.</p><div class="apps">' +
+      v.map(function (x, i) { return '<a class="btn" href="' + esc(x[1]) + '">' + (i + 1) + '. ' + x[0] + '</a>'; }).join('') + '</div></div>';
+  }
+
+  html += '<p class="tip">Or copy it into any email:</p>';
+  if (to) html += field('To', to, 'f-to');
+  html += field('Subject', subject, 'f-su');
+  html += field('Pitch', body, 'f-body');
+  app.innerHTML = html;
+
+  app.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-app]');
+    if (a) { try { localStorage.setItem('earshot-app', a.getAttribute('data-app')); } catch (err) {} return; }
+    var c = e.target.closest('[data-copy]');
+    if (!c) return;
+    var text = document.getElementById(c.getAttribute('data-copy')).textContent;
+    var done = function () { c.textContent = 'Copied'; c.classList.add('done'); setTimeout(function () { c.textContent = 'Copy'; c.classList.remove('done'); }, 1800); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (err) {} document.body.removeChild(t);
+    }
+  });
+})();
+</script>
+</body>
+</html>
