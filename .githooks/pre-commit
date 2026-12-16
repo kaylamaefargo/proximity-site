@@ -17,7 +17,9 @@ sitemap = open("sitemap.xml", encoding="utf-8").read()
 
 def page_file(url):
     slug = url[len(BASE):]
-    return (slug or "index") + ".html"
+    if not slug or slug.endswith("/"):
+        slug += "index"
+    return slug + ".html"
 
 pages = {page_file(u): u for u in re.findall(r"<loc>(.*?)</loc>", sitemap)}
 backfill = "--backfill" in sys.argv
@@ -45,6 +47,10 @@ for f, date in todo.items():
             "url": url, "name": title, "dateModified": date}
     tag = '<script type="application/ld+json" id="webpage-ld">' + json.dumps(data, ensure_ascii=False) + "</script>\n"
     s = LD.sub(lambda m: tag, s) if LD.search(s) else s.replace("</head>", tag + "</head>", 1)
+    # Answer pages also carry Article schema and a visible "Updated" date; keep both in step.
+    s = re.sub(r'(<script type="application/ld\+json" id="article-ld">.*?"dateModified": ")[^"]*', lambda m: m[1] + date, s, flags=re.S)
+    pretty = datetime.date.fromisoformat(date).strftime("%b %d, %Y").replace(" 0", " ")
+    s = re.sub(r'<time class="ans-updated" datetime="[^"]*">[^<]*</time>', f'<time class="ans-updated" datetime="{date}">{pretty}</time>', s)
     open(f, "w", encoding="utf-8").write(s)
     sitemap = re.sub(r"(<loc>" + re.escape(url) + r"</loc><lastmod>)[^<]*", lambda m: m[1] + date, sitemap)
 
